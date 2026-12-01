@@ -36,7 +36,7 @@ When entering a project, it automatically detects and activates a supported Pyth
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/JohnMawe/project_launcher_bash
+https://github.com/JohnMawe/project_launcher_bash
 ```
 
 ### 2. Source the function
@@ -48,7 +48,7 @@ It must be loaded into the current shell to allow it to change your working dire
 Add the following line to your `~/.bashrc`:
 
 ```bash
-source /path/to/launcherprj/launcherprj.sh
+source /path/to/project_launcher_bash/launchprj.sh
 ```
 
 > **Note:** Replace the path with the actual location of the script.
