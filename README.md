@@ -36,7 +36,7 @@ When entering a project, it automatically detects and activates a supported Pyth
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/launcherprj.git
+git clone https://github.com/JohnMawe/project_launcher_bash
 ```
 
 ### 2. Source the function
