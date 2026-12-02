@@ -4,30 +4,33 @@ A lightweight Bash utility for managing, navigating, and preparing development p
 
 `launchprj` simplifies project access by allowing users to register project directories once and access them later using their registered names instead of repeatedly typing absolute paths.
 
-When entering a project, it automatically detects and activates a supported Python virtual environment (if available) and checks the project's Git status.
+When entering a project, it automatically detects and activates a supported Python virtual environment (if available), deactivates a previously active environment when switching projects, and checks the project's Git status.
 
 ---
 
 ## Features
 
-* **Project registration:** Register projects using custom names and directory paths.
-* **Project navigation:** Open registered projects using their names.
-* **Direct path navigation:** Open projects using directory paths without registering them.
-* **Registry management:** List, remove, and clear registered projects.
-* **Automatic virtual environment detection:** Searches for `.venv`, `venv`, and `env` directories.
-* **Virtual environment activation:** Automatically activates the detected Python virtual environment.
-* **Git integration:** Checks Git status when entering a project.
-* **Input validation:** Handles duplicate project names, invalid paths, missing arguments, and invalid options.
-* **Persistent registry:** Stores registered projects in a configuration file.
+- **Project registration:** Register projects using custom names and directory paths.
+- **Project navigation:** Open registered projects using their names.
+- **Direct path navigation:** Open projects using directory paths without registering them.
+- **Registry management:** List, remove, and clear registered projects.
+- **Automatic virtual environment detection:** Supports standard Python `venv`, `uv`, and Pipenv projects.
+- **Virtual environment activation:** Automatically activates the detected Python virtual environment.
+- **Environment switching:** Deactivates a previously active virtual environment before activating the environment belonging to the newly opened project.
+- **Custom uv environment paths:** Supports custom environment locations configured through `UV_PROJECT_ENVIRONMENT`.
+- **Git integration:** Checks Git status when entering a project.
+- **Input validation:** Handles duplicate project names, invalid paths, missing arguments, and invalid options.
+- **Persistent registry:** Stores registered projects in a configuration file.
 
 ---
 
 ## Requirements
 
-* Bash shell.
-* Linux, Termux, or another compatible Unix-like environment.
-* Git *(optional, required only for Git status checking)*.
-* Python virtual environments *(optional)*.
+- Bash shell
+- Linux, Termux, or another compatible Unix-like environment
+- Git (optional, required only for Git status checking)
+- Python virtual environments (optional)
+- Pipenv (optional, required only for Pipenv project detection and environment lookup)
 
 ---
 
@@ -36,7 +39,7 @@ When entering a project, it automatically detects and activates a supported Pyth
 ### 1. Clone the repository
 
 ```bash
-https://github.com/JohnMawe/project_launcher_bash
+git clone https://github.com/JohnMawe/project_launcher_bash
 ```
 
 ### 2. Source the function
@@ -71,15 +74,15 @@ launchprj [OPTIONS] [PROJECT]
 
 ### Available Commands
 
-| Command | Description |
-| :--- | :--- |
-| `launchprj PROJECT` | Open a registered project |
-| `launchprj -d PATH` | Open a project using its directory path |
-| `launchprj --add NAME PATH` | Register a new project |
-| `launchprj --list` | List all registered projects |
-| `launchprj --remove NAME` | Remove a registered project |
-| `launchprj --clear` | Clear the project registry |
-| `launchprj -h` | Display help information |
+| Command                     | Description                             |
+| --------------------------- | --------------------------------------- |
+| `launchprj PROJECT`         | Open a registered project               |
+| `launchprj -d PATH`         | Open a project using its directory path |
+| `launchprj --add NAME PATH` | Register a new project                  |
+| `launchprj --list`          | List all registered projects            |
+| `launchprj --remove NAME`   | Remove a registered project             |
+| `launchprj --clear`         | Clear the project registry              |
+| `launchprj -h`              | Display help information                |
 
 ---
 
@@ -109,7 +112,7 @@ launchprj -d ~/projects/adviceAPI
 launchprj --list
 ```
 
-**Example output:**
+Example output:
 
 ```text
 Registered projects:
@@ -152,7 +155,7 @@ Each entry follows this format:
 PROJECT_NAME|ABSOLUTE_PROJECT_PATH
 ```
 
-**Example:**
+Example:
 
 ```text
 adviceAPI|/home/user/projects/adviceAPI
@@ -164,18 +167,23 @@ The registry directory and file are automatically created when they do not exist
 ### Registration Rules
 
 When registering a project:
-* The specified directory must exist.
-* Relative paths are converted into absolute paths.
-* Project names must be unique.
-* Project names and paths cannot contain the `|` separator.
+
+- The specified directory must exist.
+- Relative paths are converted into absolute paths.
+- Project names must be unique.
+- Project names and paths cannot contain the `|` separator.
 
 ---
 
 ## Python Virtual Environment Management
 
-When a project is opened, `launchprj` automatically searches for a Python virtual environment.
+When a project is opened, `launchprj` automatically detects and activates its Python virtual environment.
 
-It checks the following directory names in order:
+The function supports three environment management approaches.
+
+### 1. Standard Python virtual environments
+
+The function searches for the following directories, in order:
 
 1. `.venv`
 2. `venv`
@@ -187,31 +195,119 @@ For each directory, it checks whether the following activation script exists:
 bin/activate
 ```
 
-If a supported virtual environment is found, it is activated automatically using Bash's `source` command.
+### 2. uv projects
 
-### Example Project Structure
+The function identifies a uv project when both of the following files exist:
+
+```text
+uv.lock
+pyproject.toml
+```
+
+It then checks the configured environment location.
+
+By default, uv uses:
+
+```text
+.venv
+```
+
+However, if `UV_PROJECT_ENVIRONMENT` is configured, the function uses that location instead.
+
+If the environment does not exist, it displays a message recommending:
+
+```bash
+uv sync
+```
+
+### 3. Pipenv projects
+
+The function identifies Pipenv projects by checking for:
+
+```text
+Pipfile
+```
+
+It then uses:
+
+```bash
+pipenv --venv
+```
+
+to retrieve the project's virtual environment path.
+
+`PIPENV_IGNORE_VIRTUALENVS=1` is used to ensure Pipenv looks up the project's own environment rather than reusing an already active virtual environment.
+
+If the environment does not exist, it recommends:
+
+```bash
+pipenv install
+```
+
+### Environment Detection Priority
+
+When determining which environment to activate, the function follows this priority:
+
+1. uv
+2. Pipenv
+3. Standard Python virtual environment
+
+This means that if a project contains both uv and Pipenv configuration files, uv takes priority.
+
+### Environment Switching
+
+Before detecting the next project's environment, `launchprj` checks whether another Python virtual environment is already active.
+
+If one is active, it deactivates it before proceeding.
+
+This prevents a previously activated project's environment from remaining active when switching to another project.
+
+### Example Project Structures
+
+Standard venv:
 
 ```text
 adviceAPI/
 ├── .venv/
-│   ├── bin/
-│   │   └── activate
+│   └── bin/
+│       └── activate
 ├── app/
 ├── tests/
 └── requirements.txt
 ```
 
+uv project:
+
+```text
+my_uv_project/
+├── .venv/
+├── pyproject.toml
+├── uv.lock
+└── main.py
+```
+
+Pipenv project:
+
+```text
+my_pipenv_project/
+├── Pipfile
+├── Pipfile.lock
+└── main.py
+```
+
 ### Example Output
 
-**When a virtual environment is found:**
+When a virtual environment is found:
 
 ```text
 Current location: /home/user/projects/adviceAPI
-Virtual environment activated: .venv
+Virtual environment activated successfully.
+Manager: venv
+Environment: .venv
 --------- Checking Git status ----------
 ```
 
-**When no virtual environment is found:**
+When no virtual environment is found:
 
 ```text
 No Python virtual environment found.
@@ -227,14 +323,8 @@ The project can still be accessed normally without a virtual environment.
 
 After navigating into a project, `launchprj` checks whether the current directory belongs to a Git working tree.
 
-* If it **is** a Git repository, it executes:
-  ```bash
-  git status
-  ```
-* Otherwise, it displays:
-  ```text
-  Not a Git repository.
-  ```
+- If it is a Git repository, it executes `git status`.
+- Otherwise, it displays `Not a Git repository.`
 
 This makes it convenient to check the current project's Git state whenever switching between projects.
 
@@ -242,12 +332,13 @@ This makes it convenient to check the current project's Git state whenever switc
 
 ## Design Decisions
 
-* **Bash function:** Implemented as a function so directory changes and virtual environment activation persist in the current shell.
-* **Persistent registry:** Uses a configuration file to avoid repeatedly entering project paths.
-* **Absolute paths:** Stores absolute project paths to simplify project resolution.
-* **Automatic environment detection:** Supports common Python virtual environment directory conventions.
-* **Temporary files:** Uses a temporary file when removing registry entries to avoid directly modifying the original file during the removal process.
-* **Separation of responsibilities:** Focuses on project navigation and environment preparation rather than application execution.
+- **Bash function:** Implemented as a function so directory changes and virtual environment activation persist in the current shell.
+- **Persistent registry:** Uses a configuration file to avoid repeatedly entering project paths.
+- **Absolute paths:** Stores absolute project paths to simplify project resolution.
+- **Automatic environment detection:** Supports standard Python virtual environments, uv, and Pipenv.
+- **Environment switching:** Deactivates an existing virtual environment before activating the next project's environment.
+- **Temporary files:** Uses a temporary file when removing registry entries to avoid directly modifying the original file during the removal process.
+- **Separation of responsibilities:** Focuses on project navigation and environment preparation rather than application execution.
 
 ---
 
@@ -255,4 +346,7 @@ This makes it convenient to check the current project's Git state whenever switc
 
 Potential enhancements include:
 
-* Improved virtual environment management.
+- Automated testing using [Bats](https://github.com/bats-core/bats-core) (Bash Automated Testing System).
+- Improved virtual environment management and edge-case handling.
+- [ShellCheck](https://www.shellcheck.net/) integration for static analysis.
+- Additional input validation and error handling.

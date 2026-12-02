@@ -55,33 +55,95 @@ EOF
         # Virtual environment activater
     activate_project_venv() {
 
-        # Python venv
         local venv_path=""
+        local manager=""
+        local dir=""
+        local uv_env=""
 
-        # Detect virtual environment
-        for dir in .venv venv env; do
-
-            if [[ -f "$dir/bin/activate" ]]; then
-                venv_path="$dir"
-                break
-            fi
-
-        done
-
-        # Check whether a virtual environment was found
-        if [[ -z "$venv_path" ]]; then
-            echo "No Python virtual environment found."
-            return 0
+        # Deactivate previously active Python virtual environment
+        if [[ -n "${VIRTUAL_ENV:-}" ]] && declare -F deactivate >/dev/null; then
+            deactivate
         fi
 
-        # Activate environment
+        # -------------------------------------------------------
+        # Detect uv project
+        if [[ -f "uv.lock" && -f "pyproject.toml" ]]; then
+
+            manager="uv"
+
+            # Use custom uv environment path if configured
+            uv_env="${UV_PROJECT_ENVIRONMENT:-.venv}"
+
+            # Resolve relative paths against project directory
+            if [[ "$uv_env" != /* ]]; then
+                uv_env="$PWD/$uv_env"
+            fi
+
+            venv_path="$uv_env"
+
+            if [[ ! -f "$venv_path/bin/activate" ]]; then
+                echo "uv project detected, but its virtual environment was not found."
+                echo "Run 'uv sync' to create or synchronize the environment."
+                return 0
+            fi
+
+        # -------------------------------------------------------
+        # Detect Pipenv project
+        elif [[ -f "Pipfile" ]]; then
+
+            manager="pipenv"
+
+            # Check whether Pipenv is installed
+            if ! command -v pipenv >/dev/null 2>&1; then
+                echo "Pipfile detected, but Pipenv is not installed." >&2
+                return 0
+            fi
+
+            # Retrieve the project's virtual environment path
+            venv_path=$(PIPENV_IGNORE_VIRTUALENVS=1 pipenv --venv 2>/dev/null) || {
+                echo "Pipenv project detected, but no virtual environment was found."
+                echo "Run 'pipenv install' to create the environment."
+                return 0
+            }
+
+            if [[ ! -f "$venv_path/bin/activate" ]]; then
+                echo "Error: Pipenv returned an invalid virtual environment path." >&2
+                return 1
+            fi
+
+        # -------------------------------------------------------
+        # Detect standard Python virtual environment
+        else
+
+            for dir in .venv venv env; do
+
+                if [[ -f "$dir/bin/activate" ]]; then
+                    venv_path="$dir"
+                    manager="venv"
+                    break
+                fi
+
+            done
+
+            if [[ -z "$venv_path" ]]; then
+                echo "No Python virtual environment found."
+                return 0
+            fi
+
+        fi
+
+        # -------------------------------------------------------
+        # Activate detected environment
         if source "$venv_path/bin/activate"; then
-            echo "Virtual environment activated: $venv_path"
+            echo "Virtual environment activated successfully."
+            echo "Manager: $manager"
+            echo "Environment: $venv_path"
         else
             echo "Error: Could not activate virtual environment." >&2
             return 1
         fi
     }
+
 
 
     # Create registry directory and file if necessary
